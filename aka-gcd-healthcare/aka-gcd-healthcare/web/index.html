@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analisis Kompleksitas FPB/GCD Euclidean — Topik #97 (Kesehatan)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="badge-row">
+          <span class="badge badge-primary">Tugas Besar AKA 2026/2027</span>
+          <span class="badge badge-teal">Topik #97 · Kesehatan</span>
+          <span class="badge badge-mono">O(log(min(a, b)))</span>
+        </div>
+        <h1>Penyederhanaan Rasio Dosis &amp; Frekuensi Pengobatan</h1>
+        <p class="subtitle">
+          Analisis Empiris &amp; Perbandingan Efisiensi <strong>Algoritma Euclidean (FPB/GCD)</strong> Pendekatan
+          <strong>Iteratif</strong> vs. <strong>Rekursif</strong> pada Data Rekam Medis (<em>Healthcare Dataset</em> / WHO GHO).
+        </p>
+      </div>
+      <div class="header-meta">
+        <div class="meta-card">
+          <span class="meta-label">Dataset CSV Aktif</span>
+          <strong id="activeDatasetName">Memuat...</strong>
+          <span id="activeDatasetStats" class="meta-sub">—</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <!-- Panel Kontrol Benchmark (Fitur Wajib #2 & #3) -->
+    <section class="card control-panel" aria-labelledby="control-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="control-heading">Konfigurasi Pengujian Running Time</h2>
+          <p class="section-desc">Pilih pendekatan algoritma, skenario kompleksitas, dan variasi ukuran input (<em>input size</em>).</p>
+        </div>
+        <div class="action-buttons">
+          <button type="button" id="btnRunBenchmark" class="btn btn-primary">
+            ▶ Jalankan Benchmark
+          </button>
+          <button type="button" id="btnExportCSV" class="btn btn-secondary" disabled>
+            ⬇ Ekspor Tabel CSV
+          </button>
+          <button type="button" id="btnExportPNG" class="btn btn-secondary" disabled>
+            🖼 Unduh Grafik PNG
+          </button>
+        </div>
+      </div>
+
+      <form id="benchmarkForm" class="control-grid" novalidate>
+        <!-- Fitur Wajib #2: Pilihan Algoritma -->
+        <fieldset class="field-group">
+          <legend class="field-label">1. Pendekatan Algoritma</legend>
+          <div class="segmented-control" role="radiogroup" aria-label="Pilih pendekatan algoritma">
+            <label class="seg-option">
+              <input type="radio" name="mode" value="both" checked />
+              <span>Perbandingan (Keduanya)</span>
+            </label>
+            <label class="seg-option">
+              <input type="radio" name="mode" value="iterative" />
+              <span>Iteratif Saja</span>
+            </label>
+            <label class="seg-option">
+              <input type="radio" name="mode" value="recursive" />
+              <span>Rekursif Saja</span>
+            </label>
+          </div>
+          <p class="field-hint">Bandingkan <em>loop</em> iteratif (ruang <code>O(1)</code>) vs. pemanggilan rekursif (<em>call stack</em> <code>O(log(min(a,b)))</code>).</p>
+        </fieldset>
+
+        <!-- Skenario Uji -->
+        <div class="field-group">
+          <label for="scenarioSelect" class="field-label">2. Skenario Uji Kompleksitas</label>
+          <select id="scenarioSelect" name="scenario" class="input-control">
+            <option value="normal" selected>Kasus Normal — Rekam Medis Sintetis (Average Case)</option>
+            <option value="best">Best Case — Kelipatan Langsung, 1 Langkah Modulo O(1)/rec</option>
+            <option value="worst">Worst Case — Pasangan Fibonacci (Teorema Lamé)</option>
+            <option value="dataset">Dataset CSV — Healthcare Dataset Aktif</option>
+          </select>
+          <p id="scenarioDesc" class="field-hint">Pasangan dosis dan frekuensi pengobatan acak realistis untuk mengukur performa rata-rata.</p>
+        </div>
+
+        <!-- Fitur Wajib #3: Input Size -->
+        <div class="field-group field-span-2">
+          <label for="inputSizesField" class="field-label">3. Variasi Input Size (n rekam medis, pisahkan dengan koma)</label>
+          <div class="input-row">
+            <input
+              type="text"
+              id="inputSizesField"
+              name="inputSizes"
+              class="input-control mono"
+              value="1, 10, 50, 100, 500, 1000, 5000, 10000"
+              placeholder="Contoh: 1, 10, 20, 100, 1000, 10000"
+              required
+            />
+            <div class="trials-box">
+              <label for="trialsInput" class="trials-label">Trials (Median)</label>
+              <input type="number" id="trialsInput" name="trials" class="input-control mono" value="7" min="1" max="30" />
+            </div>
+          </div>
+          <div class="preset-bar" aria-label="Preset input size">
+            <span class="preset-title">Preset:</span>
+            <button type="button" class="chip" data-preset="1, 10, 50, 100, 500, 1000, 5000, 10000">Standar (1..10.000)</button>
+            <button type="button" class="chip" data-preset="1, 10, 20, 50, 100, 250, 500, 1000, 5000, 10000">Detail 10 Titik</button>
+            <button type="button" class="chip" data-preset="1, 5, 10, 20, 50, 100, 200, 500">Skala Kecil (1..500)</button>
+            <button type="button" class="chip" data-preset="100, 500, 1000, 2500, 5000, 10000, 25000, 50000">Skala Besar (100..50.000)</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="statusBanner" class="status-banner" role="status" aria-live="polite">
+        Siap menjalankan pengujian. Klik <strong>Jalankan Benchmark</strong> untuk mengukur <em>running time</em>.
+      </div>
+    </section>
+
+    <!-- Ringkasan KPI Hasil Benchmark -->
+    <section class="kpi-grid" aria-label="Ringkasan hasil benchmark">
+      <article class="kpi-card">
+        <span class="kpi-label">Kompleksitas Teoretis</span>
+        <strong id="kpiComplexity" class="kpi-value mono">O(n · log(min(a, b)))</strong>
+        <span id="kpiScenarioLabel" class="kpi-sub">Skenario: Kasus Normal</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Pendekatan Lebih Cepat</span>
+        <strong id="kpiFaster" class="kpi-value">—</strong>
+        <span id="kpiSpeedup" class="kpi-sub">Jalankan mode perbandingan</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Maks. Input Size Diuji</span>
+        <strong id="kpiMaxN" class="kpi-value mono">—</strong>
+        <span id="kpiTrials" class="kpi-sub">—</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Observasi Singkat</span>
+        <p id="kpiObservation" class="kpi-note">Menunggu eksekusi benchmark pertama...</p>
+      </article>
+    </section>
+
+    <!-- Fitur Wajib #5: Visualisasi Grafik Running Time -->
+    <section class="card chart-section" aria-labelledby="chart-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="chart-heading">Visualisasi Grafik Perbandingan Running Time</h2>
+          <p class="section-desc">Arahkan kursor pada titik data untuk melihat detail waktu eksekusi, rasio speedup, dan langkah modulo.</p>
+        </div>
+        <div class="chart-controls">
+          <label class="inline-select">
+            <span>Metrik:</span>
+            <select id="chartMetric" class="input-control input-sm">
+              <option value="total" selected>Total Running Time (Median)</option>
+              <option value="per_record">Rata-rata per Record (ns/rec)</option>
+            </select>
+          </label>
+          <label class="inline-select">
+            <span>Skala Y:</span>
+            <select id="chartScale" class="input-control input-sm">
+              <option value="linear" selected>Linear</option>
+              <option value="log">Logaritmik (Log10)</option>
+            </select>
+          </label>
+          <label class="inline-select">
+            <span>Satuan:</span>
+            <select id="chartUnit" class="input-control input-sm">
+              <option value="auto" selected>Otomatis</option>
+              <option value="ns">Nanodetik (ns)</option>
+              <option value="us">Mikrodetik (µs)</option>
+              <option value="ms">Milidetik (ms)</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="chart-legend" aria-label="Legenda grafik">
+        <span class="legend-item"><span class="dot dot-iter"></span>Euclidean Iteratif — Ruang O(1)</span>
+        <span class="legend-item"><span class="dot dot-rec"></span>Euclidean Rekursif — Ruang O(log(min(a,b)))</span>
+      </div>
+
+      <div class="chart-wrapper">
+        <canvas id="runtimeChart" width="960" height="400" aria-label="Grafik perbandingan running time iteratif vs rekursif"></canvas>
+        <div id="chartTooltip" class="chart-tooltip" hidden></div>
+      </div>
+    </section>
+
+    <!-- Fitur Wajib #4: Tabel Perbandingan Running Time -->
+    <section class="card" aria-labelledby="table-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="table-heading">Tabel Perbandingan Running Time (Iteratif vs. Rekursif)</h2>
+          <p class="section-desc">Pengukuran dilakukan menggunakan paket <code>time</code> pada Go (median dari beberapa <em>trials</em> dengan <em>warmup</em>).</p>
+        </div>
+      </div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Tabel perbandingan running time">
+        <table class="data-table" id="benchmarkTable">
+          <thead>
+            <tr>
+              <th>Input Size (n)</th>
+              <th class="num">Iteratif Median</th>
+              <th class="num">Iteratif (ns/rec)</th>
+              <th class="num">Rekursif Median</th>
+              <th class="num">Rekursif (ns/rec)</th>
+              <th class="num">Rata-rata Langkah Modulo</th>
+              <th class="num">Maks. Langkah</th>
+              <th class="num">Rasio (Rek / Itr)</th>
+            </tr>
+          </thead>
+          <tbody id="benchmarkTableBody">
+            <tr>
+              <td colspan="8" class="empty-cell">Belum ada data benchmark.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Dua Kolom Tambahan: Sampel Penyederhanaan Rasio & Utilitas (Kalkulator + Upload CSV) -->
+    <div class="two-col-grid">
+      <!-- Contoh Hasil Penyederhanaan Rasio dari Benchmark -->
+      <section class="card" aria-labelledby="samples-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="samples-heading">Sampel Penyederhanaan Rasio Dosis/Frekuensi</h2>
+            <p class="section-desc">Menampilkan hingga 10 entri pertama dari skenario uji yang terakhir dijalankan.</p>
+          </div>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Sampel penyederhanaan rasio medis">
+          <table class="data-table compact">
+            <thead>
+              <tr>
+                <th>Obat / Kondisi</th>
+                <th class="num">Dosis : Frek</th>
+                <th class="num">FPB</th>
+                <th class="num">Rasio Sederhana</th>
+                <th class="num">Langkah</th>
+              </tr>
+            </thead>
+            <tbody id="sampleTableBody">
+              <tr>
+                <td colspan="5" class="empty-cell">Jalankan benchmark untuk melihat sampel hasil.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Panel Kanan: Kalkulator Kasus Tunggal & Upload Dataset Kaggle -->
+      <div class="stack-col">
+        <section class="card" aria-labelledby="calc-heading">
+          <h2 id="calc-heading">Uji Kasus Tunggal &amp; Edge Cases</h2>
+          <p class="section-desc">Verifikasi konsistensi hasil iteratif vs. rekursif untuk nilai normal, nol, negatif, atau Fibonacci besar.</p>
+          <form id="simplifyForm" class="calc-form">
+            <div class="calc-inputs">
+              <div>
+                <label for="calcDosage" class="field-label">Dosis (a)</label>
+                <input type="text" id="calcDosage" class="input-control mono" value="1500" required />
+              </div>
+              <div>
+                <label for="calcFreq" class="field-label">Frekuensi (b)</label>
+                <input type="text" id="calcFreq" class="input-control mono" value="600" required />
+              </div>
+            </div>
+            <div class="preset-bar">
+              <button type="button" class="chip" data-pair="1500,600">Medis (1500:600)</button>
+              <button type="button" class="chip" data-pair="1000,250">Best (1000:250)</button>
+              <button type="button" class="chip" data-pair="7540113804746346429,4660046610375530309">Worst Fib(92,91)</button>
+              <button type="button" class="chip" data-pair="500,0">Nol (500:0)</button>
+              <button type="button" class="chip" data-pair="-750,300">Negatif (-750:300)</button>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Hitung &amp; Sederhanakan Rasio</button>
+          </form>
+          <div id="simplifyOutput" class="simplify-result" hidden></div>
+        </section>
+
+        <section class="card" aria-labelledby="csv-heading">
+          <h2 id="csv-heading">Unggah Healthcare Dataset (CSV)</h2>
+          <p class="section-desc">
+            Mendukung langsung file <code>healthcare_dataset.csv</code> dari Kaggle maupun CSV kustom dengan kolom
+            <code>dosage,frequency</code>.
+          </p>
+          <form id="uploadForm" class="upload-form">
+            <input type="file" id="csvFileInput" accept=".csv,text/csv" class="input-control" required />
+            <div class="upload-actions">
+              <button type="submit" class="btn btn-secondary">⬆ Unggah &amp; Muat CSV</button>
+              <button type="button" id="btnResetCSV" class="btn btn-ghost">↺ Reset Sampel</button>
+            </div>
+          </form>
+          <div id="uploadStatus" class="field-hint" role="status" aria-live="polite"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Tugas Besar Analisis Kompleksitas Algoritma — Topik #97: Algoritma Euclidean (FPB/GCD)</span>
+      <span>Golang Standard Library · Kompleksitas Teoretis <code>O(log(min(a, b)))</code></span>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
